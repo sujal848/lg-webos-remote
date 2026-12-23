@@ -126,7 +126,7 @@ class SsapClient implements TvClientInterface {
           final canFallbackToPlain = device.port == 3001 &&
               (pinnedCert == null || pinnedCert.isEmpty);
           if (!canFallbackToPlain) {
-            throw SsapException(_formatConnectionError(device.ip, tlsError));
+            throw SsapException(_formatConnectionError(device, tlsError));
           }
           _emitState(
             _state.copyWith(
@@ -144,7 +144,9 @@ class SsapClient implements TvClientInterface {
             );
             connectedOverTls = false;
           } catch (plainError) {
-            throw SsapException(_formatConnectionError(device.ip, plainError));
+            throw SsapException(
+              _formatConnectionError(device, tlsError, legacyError: plainError),
+            );
           }
         }
       } else {
@@ -156,7 +158,7 @@ class SsapClient implements TvClientInterface {
             pinnedSha256: null,
           );
         } catch (error) {
-          throw SsapException(_formatConnectionError(device.ip, error));
+          throw SsapException(_formatConnectionError(device, error));
         }
       }
 
@@ -231,7 +233,7 @@ class SsapClient implements TvClientInterface {
 
     _httpClient = client;
     final scheme = useTls ? 'wss' : 'ws';
-    final uri = '$scheme://$host:$port';
+    final uri = Uri(scheme: scheme, host: host, port: port).toString();
 
     try {
       // Closed in _tearDownConnection() via _socket.
@@ -428,7 +430,12 @@ class SsapClient implements TvClientInterface {
             ? Map<String, dynamic>.from(payloadRaw)
             : <String, dynamic>{});
 
-    if (id == 'register_0') {
+    // A registered event can arrive without the request ID. Only consume it
+    // during registration and never accept a mismatched request ID.
+    if (id == 'register_0' ||
+        (type == 'registered' &&
+            decoded['id'] == null &&
+            _registerCompleter != null)) {
       _handleRegisterMessage(type, payload, decoded['error']);
       return;
     }
@@ -1091,17 +1098,39 @@ class SsapClient implements TvClientInterface {
     }
   }
 
-  String _formatConnectionError(String host, Object error) {
-    if (error is TimeoutException) {
-      return 'Timed out connecting to TV at $host. Make sure the TV is on and on the same Wi-Fi.';
+  String _formatConnectionError(
+    TvDevice device,
+    Object error, {
+    Object? legacyError,
+  }) {
+    if (_noRoute(error) && (legacyError == null || _noRoute(legacyError))) {
+      return 'Cannot reach ${device.ip}. Check the TV is on and its IP is current. '
+          'Use the same home network and avoid guest Wi-Fi or device isolation.';
     }
-    if (error is SocketException) {
-      return 'Cannot reach TV at $host. Check the IP address and ensure LG Connect Apps is enabled.';
-    }
-    if (error is HandshakeException) {
-      return 'Secure handshake with TV at $host failed.';
-    }
-    return 'Unable to connect to TV at $host.';
+    final attempts = [
+      '${device.port} ${_failureReason(error)}',
+      if (legacyError != null) '3000 ${_failureReason(legacyError)}',
+    ];
+    return "${device.ip} • ${attempts.join(', ')}. "
+        'Check Wi-Fi, TV IP and LG Connect Apps.';
+  }
+
+  bool _noRoute(Object error) =>
+      error is SocketException &&
+      const {101, 113, 51, 65}.contains(error.osError?.errorCode);
+
+  String _failureReason(Object error) {
+    if (error is TimeoutException) return 'timed out';
+    if (error is HandshakeException) return 'TLS failed';
+    if (error is WebSocketException) return 'WebSocket rejected';
+    if (error is! SocketException) return 'failed';
+    // Android (Linux) and iOS (Darwin) use different socket error numbers.
+    return switch (error.osError?.errorCode) {
+      111 || 61 => 'refused',
+      110 || 60 => 'timed out',
+      1 || 13 => 'access denied',
+      _ => 'unreachable',
+    };
   }
 
   static String? _asString(Object? value) => value is String ? value : null;

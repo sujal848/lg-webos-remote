@@ -5,6 +5,7 @@
 - **100% standalone** — runs right on your phone.
 - **No PC, server, or cloud account required** — connects directly to your TV over local Wi-Fi.
 - **No IR blaster required** — works over LG's built-in webOS network protocol (SSAP), including Magic-Remote touchpad, live keyboard, app launching, and on-screen messages.
+- **Optional Android IR remote** — choose **Use IR remote** during setup, from the offline remote, or in **Settings & TVs**. Point a phone with a built-in 38 kHz IR blaster at the TV for basic buttons. IR requires no pairing and cannot read TV state or provide touchpad, keyboard, or app controls.
 
 ---
 
@@ -50,11 +51,10 @@ Don't have your TV handy? Tap **Try Demo Mode** on the welcome screen (or toggle
 
 ## 3. Install or Build on Android
 
-### Option A — Download the Ready-to-Install APK from GitHub Actions (No Coding Tools)
-1. Push this repo to GitHub (or open the repo's **Actions** tab).
-2. Open the latest green **PulseRemote CI & Build** workflow run.
-3. Under **Artifacts**, download **`pulseremote-android-apk`** and unzip it.
-4. Copy `app-release.apk` to your Android phone and tap it to install (enable *Install unknown apps* when prompted).
+### Option A — Install the Android APK
+1. [Download the latest PulseRemote APK](https://github.com/sujal848/lg-webos-remote/releases/latest/download/app-release.apk) on your Android phone.
+2. Open `app-release.apk` in Downloads and tap **Install** or **Update**.
+3. If discovery misses your TV, choose **Add by IP** in **Settings & TVs** and enter the IP from the TV’s network settings.
 
 > Note: CI release APKs are signed with the standard debug key for easy personal sideloading. For Play Store distribution, configure a private release keystore via `android/key.properties`.
 

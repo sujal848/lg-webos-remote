@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:pulse_remote/core/models/tv_models.dart';
 import 'package:pulse_remote/core/protocol/wake_on_lan.dart';
 import 'package:pulse_remote/state/remote_controller.dart';
+import 'package:pulse_remote/ui/screens/infrared_screen.dart';
 import 'package:pulse_remote/ui/theme/app_theme.dart';
 import 'package:pulse_remote/ui/widgets/tactile_button.dart';
 
@@ -225,6 +226,7 @@ class _SettingsDevicesScreenState extends State<SettingsDevicesScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          const InfraredButton(),
           if (devices.isEmpty)
             const _Panel(
               child: Text(

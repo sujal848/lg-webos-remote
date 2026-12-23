@@ -18,9 +18,11 @@ class MainActivity : FlutterActivity() {
 
     private var volumeChannel: MethodChannel? = null
     private var hardwareVolumeEnabled: Boolean = false
+    private var infraredChannel: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        infraredChannel = registerInfraredChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         volumeChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             VOLUME_CHANNEL,
@@ -47,6 +49,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        infraredChannel?.setMethodCallHandler(null)
+        infraredChannel = null
         volumeChannel?.setMethodCallHandler(null)
         volumeChannel = null
         super.cleanUpFlutterEngine(flutterEngine)

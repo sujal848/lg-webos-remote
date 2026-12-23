@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:pulse_remote/core/models/tv_models.dart';
 import 'package:pulse_remote/state/remote_controller.dart';
+import 'package:pulse_remote/ui/screens/infrared_screen.dart';
 import 'package:pulse_remote/ui/sheets/keyboard_sheet.dart';
 import 'package:pulse_remote/ui/theme/app_theme.dart';
 import 'package:pulse_remote/ui/widgets/dpad_widget.dart';
@@ -54,6 +55,8 @@ class _RemoteScreenState extends State<RemoteScreen> {
                       onWake: () => controller.wakeTv(),
                       onReconnect: () => controller.reconnect(),
                     ),
+                    const SizedBox(height: 6),
+                    const InfraredButton(),
                     const SizedBox(height: 14),
                   ] else if (state.status ==
                       ConnectionStatus.awaitingPairing) ...<Widget>[
@@ -766,8 +769,6 @@ class _OfflineBannerCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

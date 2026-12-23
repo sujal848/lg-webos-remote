@@ -60,29 +60,8 @@ abstract final class WebOsManifest {
       'pairingType': 'PROMPT',
       'manifest': <String, dynamic>{
         'manifestVersion': 1,
-        'appVersion': '1.0.0',
-        'signed': <String, dynamic>{
-          'created': '20240101',
-          'appId': 'com.pulseremote.app',
-          'vendorId': 'com.pulseremote',
-          'localizedAppNames': <String, String>{
-            '': 'PulseRemote',
-            'en-US': 'PulseRemote',
-          },
-          'localizedVendorNames': <String, String>{
-            '': 'PulseRemote',
-          },
-          'permissions': List<String>.from(permissions),
-          'serial': '2f930e2d2cfe083771f68e4fe7bb07',
-        },
+        // Use the Connect SDK's unsigned manifest for user-approved pairing.
         'permissions': List<String>.from(permissions),
-        'signatures': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'signatureVersion': 1,
-            'signature':
-                'eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9',
-          },
-        ],
       },
     };
     if (clientKey != null && clientKey.isNotEmpty) {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:pulse_remote/core/protocol/wake_on_lan.dart';
 import 'package:pulse_remote/state/remote_controller.dart';
+import 'package:pulse_remote/ui/screens/infrared_screen.dart';
 import 'package:pulse_remote/ui/theme/app_theme.dart';
 
 /// Welcoming OLED setup screen for discovering, manually pairing, or trying Demo Mode.
@@ -152,7 +153,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   border: Border.all(color: accent.withOpacity(0.45)),
                 ),
                 child: Text(
-                  'Direct Wi-Fi · No PC Needed · No IR Blaster',
+                  'Direct Wi-Fi · No PC or IR required',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: accent,
@@ -174,6 +175,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
             const SizedBox(height: 22),
+            const InfraredButton(),
             SizedBox(
               height: 52,
               child: ElevatedButton.icon(

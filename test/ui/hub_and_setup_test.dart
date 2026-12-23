@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:pulse_remote/core/models/tv_models.dart';
@@ -147,6 +148,95 @@ Widget _wrapWithApp(RemoteController controller, Widget child) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const ir = MethodChannel('com.pulseremote.app/infrared');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  testWidgets('IR works from setup without saving a Wi-Fi device',
+      (tester) async {
+    final harness = await _createHarness(demoMode: false);
+    addTearDown(harness.controller.dispose);
+    final sent = <int>[];
+    messenger.setMockMethodCallHandler(ir, (call) async {
+      if (call.method == 'hasEmitter') return true;
+      expect(call.method, 'transmit');
+      sent.add(call.arguments as int);
+      if (sent.last == 0x09) throw PlatformException(code: 'transmit_failed');
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(ir, null));
+    await tester
+        .pumpWidget(_wrapWithApp(harness.controller, const OnboardingScreen()));
+    await tester.tap(find.text('Use IR remote'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    for (final key in [
+      'ir_power',
+      'dpad_up',
+      'dpad_left',
+      'dpad_right',
+      'dpad_down',
+      'dpad_ok',
+      'ir_volumeUp',
+      'ir_digit7',
+      'ir_mute'
+    ]) {
+      final target = find.byKey(Key(key));
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+    expect(sent, [0x08, 0x40, 0x07, 0x06, 0x41, 0x44, 0x02, 0x17, 0x09]);
+    expect(find.textContaining('Could not send'), findsOneWidget);
+    expect(harness.controller.devices, isEmpty);
+    expect(harness.controller.isConnected, isFalse);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+  });
+
+  testWidgets('IR explains missing hardware from settings', (tester) async {
+    final harness = await _createHarness();
+    addTearDown(harness.controller.dispose);
+    messenger.setMockMethodCallHandler(ir, (call) async {
+      expect(call.method, 'hasEmitter');
+      return false;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(ir, null));
+    await tester.pumpWidget(
+        _wrapWithApp(harness.controller, const SettingsDevicesScreen()));
+    await tester.tap(find.text('Use IR remote'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No compatible IR blaster'), findsOneWidget);
+    expect(find.byKey(const Key('ir_power')), findsNothing);
+    expect(harness.controller.settings.demoMode, isTrue);
+    await tester.tap(find.text('Back to Wi-Fi controls'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsDevicesScreen), findsOneWidget);
+  });
+
+  testWidgets('a failed IR hardware check can be retried', (tester) async {
+    final harness = await _createHarness(demoMode: false);
+    addTearDown(harness.controller.dispose);
+    var checks = 0;
+    messenger.setMockMethodCallHandler(ir, (call) async {
+      expect(call.method, 'hasEmitter');
+      if (++checks == 1) throw PlatformException(code: 'check_failed');
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(ir, null));
+    await tester
+        .pumpWidget(_wrapWithApp(harness.controller, const OnboardingScreen()));
+    await tester.tap(find.text('Use IR remote'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not check IR hardware'), findsOneWidget);
+    await tester.tap(find.text('Retry hardware check'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ir_power')), findsOneWidget);
+  });
+
   testWidgets('OnboardingScreen shows hero badge and enables Demo Mode',
       (WidgetTester tester) async {
     final harness = await _createHarness(
@@ -167,7 +257,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Direct Wi-Fi · No PC Needed · No IR Blaster'),
+      find.text('Direct Wi-Fi · No PC or IR required'),
       findsOneWidget,
     );
     expect(find.byKey(const Key('onboarding_scan_button')), findsOneWidget);
