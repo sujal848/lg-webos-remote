@@ -1,0 +1,130 @@
+name: PulseRemote CI & Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Analyze, Test & Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter 3.24.5
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+          cache: true
+
+      - name: Bootstrap Gradle wrapper if missing
+        run: |
+          if [ ! -f android/gradlew ] || [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
+            echo "Bootstrapping Android Gradle wrapper files without overwriting custom config..."
+            mkdir -p "$RUNNER_TEMP/pulse_android_bootstrap"
+            flutter create --org com.pulseremote --project-name pulse_remote --platforms=android "$RUNNER_TEMP/pulse_android_bootstrap"
+            cp -n "$RUNNER_TEMP/pulse_android_bootstrap/android/gradlew" android/gradlew || true
+            cp -n "$RUNNER_TEMP/pulse_android_bootstrap/android/gradlew.bat" android/gradlew.bat || true
+            mkdir -p android/gradle/wrapper
+            cp -n "$RUNNER_TEMP/pulse_android_bootstrap/android/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/gradle-wrapper.jar || true
+            chmod +x android/gradlew
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze
+
+      - name: Run unit & widget tests
+        run: flutter test
+
+      - name: Build Android release APK (sideload-signed with debug key)
+        run: flutter build apk --release
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulseremote-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    name: Build Unsigned iOS App & IPA
+    needs: android
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter 3.24.5
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+          cache: true
+
+      - name: Bootstrap Xcode project if missing
+        run: |
+          if [ ! -f ios/Runner.xcodeproj/project.pbxproj ]; then
+            echo "Bootstrapping iOS Xcode project files without overwriting custom Runner sources..."
+            mkdir -p "$RUNNER_TEMP/pulse_ios_bootstrap"
+            flutter create --org com.pulseremote --project-name pulse_remote --platforms=ios "$RUNNER_TEMP/pulse_ios_bootstrap"
+            cp -R "$RUNNER_TEMP/pulse_ios_bootstrap/ios/Runner.xcodeproj" ios/Runner.xcodeproj
+            if [ ! -d ios/Runner.xcworkspace ]; then
+              cp -R "$RUNNER_TEMP/pulse_ios_bootstrap/ios/Runner.xcworkspace" ios/Runner.xcworkspace
+            fi
+            if [ ! -f ios/Flutter/AppFrameworkInfo.plist ]; then
+              cp "$RUNNER_TEMP/pulse_ios_bootstrap/ios/Flutter/AppFrameworkInfo.plist" ios/Flutter/AppFrameworkInfo.plist
+            fi
+            python3 -c "
+          from pathlib import Path
+          p = Path('ios/Runner.xcodeproj/project.pbxproj')
+          text = p.read_text(encoding='utf-8')
+          text = text.replace('com.pulseremote.pulseRemote', 'com.pulseremote.app')
+          p.write_text(text, encoding='utf-8')
+          "
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build unsigned iOS release bundle
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa_stage/Payload"
+          cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/ipa_stage/Payload/Runner.app"
+          (cd "$RUNNER_TEMP/ipa_stage" && zip -r -y "$GITHUB_WORKSPACE/build/ios/PulseRemote-unsigned.ipa" Payload)
+
+      - name: Upload iOS unsigned artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulseremote-ios-unsigned
+          path: |
+            build/ios/iphoneos/Runner.app
+            build/ios/PulseRemote-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

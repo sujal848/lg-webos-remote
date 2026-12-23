@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        PulseRemote is a 100% standalone local-network remote with NO remote cloud endpoints.
+        Legacy LG webOS TVs only accept cleartext SSAP WebSockets on ws://<tv-ip>:3000
+        (and sometimes serve app icons over local http://<tv-ip>).
+
+        Android's <domain-config> XML does not support CIDR ranges (e.g. 192.168.0.0/16)
+        or wildcard private IP matching, so cleartextTrafficPermitted="true" is set here
+        strictly to allow local LAN connections to legacy ws://:3000 TVs.
+
+        Newer LG webOS TVs connect over TLS on wss://<tv-ip>:3001, where SsapClient applies
+        per-host/per-port certificate TOFU SHA-256 fingerprint pinning stored in
+        flutter_secure_storage instead of disabling TLS verification globally.
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
